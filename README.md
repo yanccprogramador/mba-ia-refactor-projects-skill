@@ -446,3 +446,54 @@ A skill deve atingir os seguintes mínimos em **todos os 3 projetos**:
 - **Projetos diferentes exigem adaptação** — a Fase 3 de um projeto já parcialmente organizado não vai ter as mesmas transformações de um monolito. Sua skill deve se adaptar ao contexto.
 - **Pedir confirmação na Fase 2 é obrigatório** — o humano deve revisar o relatório antes de qualquer modificação.
 - **Consulte as referências do curso** — revise a documentação oficial da ferramenta escolhida e os materiais das aulas para relembrar a estrutura e anatomia de uma skill.
+
+---
+
+# Entregável do Desafio
+
+## Análise Manual
+
+### Projeto 1: code-smells-project (Python / Flask)
+
+| # | Problema | Arquivo:Linha | Severidade | Descrição | Justificativa de Relevância |
+|---|---|---|---|---|---|
+| 1 | **SQL Injection** | `models.py:28`, `48`, `57`, `110`, `127`, `280`, `291` | **CRITICAL** | Interpolação/concatenação direta de parâmetros de string nas queries SQL. | Permite que atacantes executem comandos SQL arbitrários, contornando a segurança de login, alterando registros ou vazando dados confidenciais do banco. |
+| 2 | **Ausência de Autenticação em Rotas Administrativas** | `app.py:48-78` | **CRITICAL** | Endpoints `/admin/reset-db` e `/admin/query` abertos ao público sem autenticação ou validação. | Qualquer usuário pode limpar todo o banco de dados ou rodar comandos arbitrários remotamente (Remote Code Execution em nível SQL). |
+| 3 | **Exposição de Informações Confidenciais e Segredos Hardcoded** | `app.py:7`, `controllers.py:289` | **HIGH** | `SECRET_KEY` hardcoded e exposta diretamente em texto claro na resposta JSON da rota pública `/health`. | Compromete a integridade e confidencialidade das sessões dos usuários e permite a falsificação de tokens. Expor chaves confidenciais facilita enormemente ataques direcionados. |
+| 4 | **Problema de Performance N+1 em Consultas** | `models.py:171-201`, `203-233` | **MEDIUM** | Realiza queries repetidas ao banco de dados para buscar itens e nomes de produtos dentro de um loop de pedidos. | O número de queries aumenta linearmente com a quantidade de pedidos no banco de dados. Em produção, isso causa lentidão extrema e sobrecarga de CPU/banco. |
+| 5 | **Falta de Tratamento de Erros Centralizado** | `controllers.py` (todo o arquivo) | **MEDIUM** | Repetição de blocos `try-except Exception as e` em todos os endpoints para capturar exceções genéricas e retornar status 500. | Viola o princípio DRY (Don't Repeat Yourself), poluindo o código dos controllers e dificultando a padronização do formato de erro e de logs em toda a aplicação. |
+| 6 | **Regras de Negócio na Camada de Dados (Model)** | `models.py:133-170`, `235-274` | **LOW** | O método `criar_pedido` executa verificação de estoque e loga emails/SMS. O método `relatorio_vendas` calcula regras fiscais/descontos. | Viola a separação de responsabilidades (SOLID SRP). A camada Model deve se limitar ao acesso e validação dos dados, enquanto a lógica orquestradora e o fluxo devem residir no Controller/Service. |
+
+### Projeto 2: ecommerce-api-legacy (Node.js / Express)
+
+| # | Problema | Arquivo:Linha | Severidade | Descrição | Justificativa de Relevância |
+|---|---|---|---|---|---|
+| 1 | **God Class / Acoplamento Extremo** | `src/AppManager.js` (todo o arquivo) | **CRITICAL** | Classe única lidando com criação e seed do banco, definição de rotas do Express, queries SQL e lógica de pagamentos/checkout. | Viola completamente a separação de responsabilidades do padrão MVC. Impossibilita testes automatizados unitários isolados e torna a manutenção altamente complexa. |
+| 2 | **Segredos e Credenciais de Produção Hardcoded** | `src/utils.js:1-7` | **CRITICAL** | Senha do banco (`dbPass`) e chave do gateway de pagamentos (`paymentGatewayKey`) salvas em texto claro no código fonte. | Se o código for comitado em um repositório público, as credenciais são vazadas, podendo gerar fraudes financeiras e comprometimento total do banco. |
+| 3 | **Algoritmo de Hashing de Senha Inseguro e Customizado** | `src/utils.js:17-23` | **HIGH** | A função `badCrypto` codifica a senha repetidamente em Base64 em um loop ineficiente e trunca o resultado. | Criptografia customizada é extremamente vulnerável a ataques de colisão e facilmente decifrável por atacantes. Base64 é apenas um codificador, não um hash seguro (como bcrypt). |
+| 4 | **Estado Global Mutável em Memória** | `src/utils.js:9-10` | **HIGH** | Uso de objetos e variáveis globais em JavaScript (`globalCache` e `totalRevenue`) para salvar dados transacionais e cache. | Não escala horizontalmente. Reiniciar a aplicação limpa todos os dados de vendas, e se houver múltiplos nós, os dados de faturamento divergem. |
+| 5 | **Callback Hell / N+1 Queries** | `src/AppManager.js:80-129` | **MEDIUM** | Múltiplos níveis de queries SQLite aninhadas em callbacks para obter cursos, matrículas, usuários e pagamentos. | Dificulta a legibilidade do código (Pyramid of Doom), além de gerar consultas excessivas (N+1) ao banco que degradam severamente a velocidade de resposta do relatório financeiro. |
+| 6 | **Violação de Integridade Referencial** | `src/AppManager.js:131-137` | **MEDIUM** | Rota de exclusão de usuário deleta o registro na tabela `users` mas mantém matrículas e pagamentos apontando para o usuário inexistente. | Deixa dados órfãos e inconsistentes no banco, o que pode causar erros em cascata ou falhas em relatórios financeiros. |
+
+### Projeto 3: task-manager-api (Python / Flask)
+
+| # | Problema | Arquivo:Linha | Severidade | Descrição | Justificativa de Relevância |
+|---|---|---|---|---|---|
+| 1 | **Hashing de Senha Obsoleto e Vulnerável** | `models/user.py:29`, `32` | **HIGH** | Utilização da função MD5 (`hashlib.md5`) para encriptar e comparar senhas de usuários. | MD5 é considerado inseguro e vulnerável a ataques de colisão rápidos. Qualquer vazamento de banco de dados expõe as senhas dos usuários quase de forma imediata. |
+| 2 | **Exposição do Hash de Senha em APIs Públicas** | `models/user.py:21` | **HIGH** | A senha (hash) é incluída na serialização padrão do método `to_dict()`, que é retornado nas requisições JSON. | Expõe dados de credenciais sensíveis na resposta das APIs para qualquer cliente HTTP, mesmo que a senha esteja mascarada. |
+| 3 | **Segredos de Configuração Hardcoded** | `app.py:13`, `services/notification_service.py:9-10` | **HIGH** | `SECRET_KEY` e a senha do servidor SMTP de e-mail (`self.email_password`) salvos diretamente no código. | Permite a atacantes falsificar tokens de sessão e sequestrar o e-mail de disparo do sistema. Configurações devem ser injetadas por variáveis de ambiente. |
+| 4 | **Uso de APIs e Métodos Obsoletos/Deprecated** | `routes/user_routes.py:29`, `routes/task_routes.py:42`, `models/user.py:14`, etc. | **MEDIUM** | Uso de `Model.query.get(id)` (descontinuado a partir do SQLAlchemy 2.0) e `datetime.utcnow()` (descontinuado no Python 3.12). | Provoca avisos de depreciação (deprecations warnings) e gerará quebras em futuras atualizações de bibliotecas/runtime da linguagem. |
+| 5 | **Problema de Consulta N+1 com ORM** | `routes/task_routes.py:41-57` | **MEDIUM** | Busca tarefas e faz consultas adicionais `User.query.get` e `Category.query.get` individuais por elemento da lista em loop. | Causa o clássico problema de N+1 queries, fazendo dezenas de acessos desnecessários ao banco de dados ao invés de usar Joins ou `joinedload`. |
+| 6 | **Código Duplicado para Verificação de Atraso** | `routes/user_routes.py:171-180`, `routes/report_routes.py:34-43`, etc. | **LOW** | Duplicação da lógica de comparação de datas (`t.due_date < datetime.utcnow()`) em múltiplos endpoints. | Viola o princípio DRY. Se a regra de atraso (ex: considerar fusos horários) mudar, será preciso atualizar 5 ou mais endpoints, gerando risco de bugs. |
+
+## Construção da Skill
+
+*(Esta seção será detalhada após a implementação completa da Skill)*
+
+## Resultados
+
+*(Esta seção será detalhada após as refatorações e validações dos 3 projetos)*
+
+## Como Executar
+
+*(Esta seção será detalhada ao final com as instruções de execução)*
