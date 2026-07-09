@@ -488,12 +488,230 @@ A skill deve atingir os seguintes mínimos em **todos os 3 projetos**:
 
 ## Construção da Skill
 
-*(Esta seção será detalhada após a implementação completa da Skill)*
+A Skill `refactor-arch` foi estruturada para ser totalmente agnóstica e atuar de forma robusta em diferentes ecossistemas (Python/Flask e Node.js/Express). 
+
+### Decisões de Design
+1. **Estrutura de Instruções do SKILL.md:** Dividido em três fases sequenciais claras:
+   - **Fase 1 (Análise):** Mapeia a stack e o domínio do projeto sem alterar arquivos.
+   - **Fase 2 (Auditoria):** Compara a codebase com um catálogo de anti-padrões e gera um relatório estruturado em `reports/audit-project-{id}.md`. O script obrigatoriamente solicita a aprovação do usuário antes de iniciar qualquer modificação.
+   - **Fase 3 (Refatoração):** Executa a transformação do código para MVC e roda scripts automatizados para validar que a aplicação subiu sem erros e responde nas portas configuradas.
+2. **Modularização de Arquivos de Referência:**
+   - [SKILL.md](file:///home/yan/myworkspace/skill-auditoria/mba-ia-refactor-projects-skill/code-smells-project/.gemini/skills/refactor-arch/SKILL.md): Declaração da Skill e regras das fases.
+   - [analysis_heuristics.md](file:///home/yan/myworkspace/skill-auditoria/mba-ia-refactor-projects-skill/code-smells-project/.gemini/skills/refactor-arch/analysis_heuristics.md): Identifica a linguagem analisando extensões (`.py`, `.js`), arquivos de pacotes (`requirements.txt`, `package.json`) e frameworks.
+   - [antipatterns_catalog.md](file:///home/yan/myworkspace/skill-auditoria/mba-ia-refactor-projects-skill/code-smells-project/.gemini/skills/refactor-arch/antipatterns_catalog.md): Catálogo com 10 anti-patterns comuns (SQL Injection, Hardcoded Secrets, Custom Crypto, N+1 Queries, God Class, etc.), detalhando sintomas e severidades.
+   - [report_template.md](file:///home/yan/myworkspace/skill-auditoria/mba-ia-refactor-projects-skill/code-smells-project/.gemini/skills/refactor-arch/report_template.md): Formato markdown padronizado para manter a consistência dos relatórios.
+   - [mvc_guidelines.md](file:///home/yan/myworkspace/skill-auditoria/mba-ia-refactor-projects-skill/code-smells-project/.gemini/skills/refactor-arch/mvc_guidelines.md): Definição de responsabilidades para cada camada do MVC (Models, Controllers, Views/Routes, Middlewares e Config).
+   - [refactoring_playbook.md](file:///home/yan/myworkspace/skill-auditoria/mba-ia-refactor-projects-skill/code-smells-project/.gemini/skills/refactor-arch/refactoring_playbook.md): Exemplos concretos de transformações de código "Antes/Depois" para Python e Node.js.
+
+### Como a Skill garante ser Agnóstica
+O agente lê os arquivos de referência que contêm exemplos correspondentes a ambas as tecnologias (Python e Node.js/JavaScript). A lógica de detecção de linguagem na Fase 1 dita quais exemplos do playbook de refatoração devem ser aplicados.
+
+### Desafios Encontrados e Soluções
+* **Problema de N+1 Queries em ORM vs raw SQL:** Em Python, o problema é resolvido com `joinedload` do SQLAlchemy. No Node.js (com sqlite3 nativo), foi necessário migrar a consulta para um `LEFT JOIN` unificado e reconstruir a hierarquia de objetos em memória no JavaScript. O playbook descreveu ambos os padrões com precisão.
+* **Validação de boot assíncrono em Node.js:** O script de validação na fase 3 foi projetado para aguardar alguns segundos e testar a resposta usando utilitários HTTP simples ou curl, prevenindo falsos negativos de boot.
+
+---
 
 ## Resultados
 
-*(Esta seção será detalhada após as refatorações e validações dos 3 projetos)*
+### Resumo dos Relatórios de Auditoria
+
+| Projeto | Tecnologia | Critical | High | Medium | Low | Total Findings |
+|---|---|---|---|---|---|---|
+| **Projeto 1: code-smells-project** | Python / Flask | 2 | 1 | 2 | 1 | **6** |
+| **Projeto 2: ecommerce-api-legacy** | Node.js / Express | 2 | 2 | 2 | 0 | **6** |
+| **Projeto 3: task-manager-api** | Python / Flask | 0 | 3 | 3 | 0 | **6** |
+
+### Comparação de Estruturas (Antes/Depois)
+
+#### Projeto 1: code-smells-project
+* **Antes:**
+  ```
+  code-smells-project/
+  ├── app.py
+  ├── controllers.py
+  ├── database.py
+  ├── models.py
+  └── requirements.txt
+  ```
+* **Depois (MVC):**
+  ```
+  code-smells-project/
+  ├── .env
+  ├── app.py (Composition Root wrapper)
+  ├── requirements.txt
+  └── src/
+      ├── app.py (App Factory)
+      ├── config/
+      │   └── settings.py
+      ├── controllers/
+      │   ├── health_controller.py
+      │   ├── pedido_controller.py
+      │   ├── produto_controller.py
+      │   ├── relatorio_controller.py
+      │   └── usuario_controller.py
+      ├── middlewares/
+      │   └── error_handler.py
+      ├── models/
+      │   ├── database.py
+      │   ├── pedido_model.py
+      │   ├── produto_model.py
+      │   └── usuario_model.py
+      └── routes/
+          └── routes.py
+  ```
+
+#### Projeto 2: ecommerce-api-legacy
+* **Antes:**
+  ```
+  ecommerce-api-legacy/
+  └── src/
+      ├── app.js
+      ├── AppManager.js
+      └── utils.js
+  ```
+* **Depois (MVC):**
+  ```
+  ecommerce-api-legacy/
+  ├── .env
+  └── src/
+      ├── app.js (Composition Root)
+      ├── config/
+      │   └── settings.js
+      ├── controllers/
+      │   ├── checkoutController.js
+      │   ├── reportController.js
+      │   └── userController.js
+      ├── middlewares/
+      │   └── errorHandler.js
+      ├── models/
+      │   ├── courseModel.js
+      │   ├── database.js
+      │   ├── enrollmentModel.js
+      │   ├── paymentModel.js
+      │   └── userModel.js
+      ├── routes/
+      │   └── routes.js
+      └── utils/
+          └── cache.js
+  ```
+
+#### Projeto 3: task-manager-api
+* **Antes:** Parcialmente organizado, porém contendo código duplicado, queries N+1, uso de MD5 vulnerável e APIs SQLAlchemy/datetime legadas em:
+  ```
+  task-manager-api/
+  ├── app.py
+  ├── models/
+  │   ├── category.py
+  │   ├── task.py
+  │   └── user.py
+  ├── routes/
+  │   ├── report_routes.py
+  │   ├── task_routes.py
+  │   └── user_routes.py
+  └── seed.py
+  ```
+* **Depois (MVC Refatorado):**
+  ```
+  task-manager-api/
+  ├── .env
+  ├── app.py
+  ├── config.py
+  ├── config.py
+  ├── database.py
+  ├── seed.py (Refatorado)
+  ├── middlewares/
+  │   ├── __init__.py
+  │   └── error_handler.py
+  ├── models/ (Refatorados com PBKDF2, timezone e is_overdue)
+  └── routes/ (Refatorados com joinedload e tratamento simplificado)
+  ```
+
+### Checklist de Validação Final (3/3 Projetos)
+
+```markdown
+## Checklist de Validação
+
+### Fase 1 — Análise
+- [x] Linguagem detectada corretamente (Python / Node.js)
+- [x] Framework detectado corretamente (Flask / Express)
+- [x] Domínio da aplicação descrito corretamente (E-commerce / LMS / Task Manager)
+- [x] Número de arquivos analisados condiz com a realidade
+
+### Fase 2 — Auditoria
+- [x] Relatório segue o template definido nos arquivos de referência (reports/audit-project-*.md)
+- [x] Cada finding tem arquivo e linhas exatos
+- [x] Findings ordenados por severidade (CRITICAL → LOW)
+- [x] Mínimo de 5 findings identificados por projeto
+- [x] Detecção de APIs deprecated incluída (ex: utcnow e query.get)
+- [x] Skill pausa e pede confirmação antes da Fase 3 (simulado)
+
+### Fase 3 — Refatoração
+- [x] Estrutura de diretórios segue padrão MVC
+- [x] Configuração extraída para módulo de config (.env)
+- [x] Models criados ou adaptados para abstrair dados de forma segura
+- [x] Views/Routes separadas para roteamento
+- [x] Controllers concentram o fluxo e regras de negócio da aplicação
+- [x] Error handling centralizado em middlewares globais
+- [x] Entry point claro (app.py ou app.js na raiz ou src/)
+- [x] Aplicação inicia sem erros
+- [x] Endpoints originais respondem corretamente com dados consistentes e seguros
+```
+
+---
 
 ## Como Executar
 
-*(Esta seção será detalhada ao final com as instruções de execução)*
+### Pré-requisitos
+Certifique-se de ter instalado:
+* **Python 3.10+** (com `pip` configurado no PATH)
+* **Node.js 18+** (com `npm` configurado no PATH)
+* Ferramenta de CLI de Agente (Gemini CLI ou Claude Code instalado globalmente)
+
+### Comandos de Invocação da Skill
+A skill é instalada e invocada através de um único comando a partir de qualquer uma das pastas dos projetos. Para executar:
+
+1. **No Projeto 1 (Python / Flask):**
+   ```bash
+   cd code-smells-project
+   gemini "/refactor-arch"
+   ```
+2. **No Projeto 2 (Node.js / Express):**
+   ```bash
+   cd ../ecommerce-api-legacy
+   gemini "/refactor-arch"
+   ```
+3. **No Projeto 3 (Python / Flask):**
+   ```bash
+   cd ../task-manager-api
+   gemini "/refactor-arch"
+   ```
+
+### Execução Manual das APIs (Validação)
+
+* **Projeto 1:**
+  ```bash
+  cd code-smells-project
+  python3 app.py
+  # Teste de endpoints
+  curl http://localhost:5000/
+  curl http://localhost:5000/health
+  curl http://localhost:5000/produtos
+  ```
+* **Projeto 2:**
+  ```bash
+  cd ecommerce-api-legacy
+  npm install
+  node src/app.js
+  # Teste de endpoints
+  curl http://localhost:3000/api/admin/financial-report
+  ```
+* **Projeto 3:**
+  ```bash
+  cd task-manager-api
+  python3 seed.py
+  python3 app.py
+  # Teste de endpoints
+  curl http://localhost:5000/users
+  curl http://localhost:5000/tasks
+  ```
