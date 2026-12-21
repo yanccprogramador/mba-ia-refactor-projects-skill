@@ -1,17 +1,27 @@
 from flask import jsonify
-import logging
+from werkzeug.exceptions import HTTPException
 
-def init_error_handlers(app):
-    @app.errorhandler(404)
-    def not_found(error):
-        return jsonify({'error': 'Recurso não encontrado', 'sucesso': False}), 404
+from database import db
 
-    @app.errorhandler(400)
-    def bad_request(error):
-        return jsonify({'error': 'Requisição inválida', 'sucesso': False}), 400
+
+class ApiError(Exception):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.message = message
+        self.status = status
+
+
+def register_error_handlers(app):
+    @app.errorhandler(ApiError)
+    def handle_api_error(err):
+        return jsonify({'error': err.message}), err.status
+
+    @app.errorhandler(HTTPException)
+    def handle_http_error(err):
+        return jsonify({'error': err.description}), err.code
 
     @app.errorhandler(Exception)
-    def handle_exception(e):
-        # Logs the detailed exception safely
-        logging.error(f"Erro não tratado capturado globalmente: {str(e)}", exc_info=True)
-        return jsonify({'error': 'Erro interno no servidor', 'sucesso': False}), 500
+    def handle_unexpected_error(err):
+        db.session.rollback()
+        app.logger.exception(err)
+        return jsonify({'error': 'Erro interno'}), 500
