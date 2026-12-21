@@ -1,26 +1,58 @@
 const express = require('express');
-const config = require('./config/settings');
-const { initDb } = require('./models/database');
-const routes = require('./routes/routes');
+const settings = require('./config/settings');
+const { openDatabase, initDatabase } = require('./models/database');
+const createUserModel = require('./models/userModel');
+const createCourseModel = require('./models/courseModel');
+const createEnrollmentModel = require('./models/enrollmentModel');
+const { createPaymentModel } = require('./models/paymentModel');
+const createAuditLogModel = require('./models/auditLogModel');
+const createCheckoutController = require('./controllers/checkoutController');
+const createReportController = require('./controllers/reportController');
+const createUserController = require('./controllers/userController');
+const createRoutes = require('./routes/routes');
+const createAdminAuth = require('./middlewares/adminAuth');
 const errorHandler = require('./middlewares/errorHandler');
 
-const app = express();
-app.use(express.json());
+function createApp({ db, adminToken }) {
+    const models = {
+        db,
+        userModel: createUserModel(db),
+        courseModel: createCourseModel(db),
+        enrollmentModel: createEnrollmentModel(db),
+        paymentModel: createPaymentModel(db),
+        auditLogModel: createAuditLogModel(db),
+    };
 
-// Inicializar banco de dados SQLite em memória
-initDb().then(() => {
-    console.log("Banco de dados em memória inicializado e semeado.");
-}).catch(err => {
-    console.error("Erro ao inicializar banco de dados:", err);
-});
+    const app = express();
+    app.use(express.json());
+    app.use('/api', createRoutes({
+        checkoutController: createCheckoutController(models),
+        reportController: createReportController(models),
+        userController: createUserController(models),
+        adminAuth: createAdminAuth(adminToken),
+    }));
+    app.use(errorHandler);
+    return app;
+}
 
-// Registrar rotas
-app.use('/api', routes);
+async function start() {
+    const db = openDatabase(settings.dbPath);
+    await initDatabase(db, settings);
 
-// Middleware global de tratamento de erros
-app.use(errorHandler);
+    if (!settings.adminToken) {
+        console.warn('ADMIN_TOKEN não definido: as rotas administrativas responderão 401.');
+    }
 
-// Iniciar servidor
-app.listen(config.port, () => {
-    console.log(`Frankenstein LMS rodando na porta ${config.port}...`);
-});
+    createApp({ db, adminToken: settings.adminToken }).listen(settings.port, () => {
+        console.log(`LMS API rodando na porta ${settings.port}...`);
+    });
+}
+
+if (require.main === module) {
+    start().catch((err) => {
+        console.error(err);
+        process.exit(1);
+    });
+}
+
+module.exports = { createApp };

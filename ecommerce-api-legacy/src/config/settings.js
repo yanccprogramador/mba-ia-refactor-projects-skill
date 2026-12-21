@@ -1,26 +1,15 @@
 const fs = require('fs');
-const path = require('path');
 
-const envPath = path.join(__dirname, '../../.env');
-if (fs.existsSync(envPath)) {
-    const envFile = fs.readFileSync(envPath, 'utf-8');
-    envFile.split('\n').forEach(line => {
-        const trimLine = line.trim();
-        if (trimLine && !trimLine.startsWith('#') && trimLine.includes('=')) {
-            const index = trimLine.indexOf('=');
-            const key = trimLine.substring(0, index).trim();
-            const val = trimLine.substring(index + 1).trim();
-            process.env[key] = val;
-        }
-    });
-}
+// Carrega o .env quando existir, sem dependência extra (Node >= 20.12).
+if (fs.existsSync('.env') && process.loadEnvFile) process.loadEnvFile('.env');
 
-const config = {
-    dbUser: process.env.DB_USER || "admin_master",
-    dbPass: process.env.DB_PASS || "senha_super_secreta_prod_123",
-    paymentGatewayKey: process.env.PAYMENT_GATEWAY_KEY || "pk_live_1234567890abcdef",
-    smtpUser: process.env.SMTP_USER || "no-reply@fullcycle.com.br",
-    port: parseInt(process.env.PORT) || 3000
+module.exports = {
+    port: Number(process.env.PORT) || 3000,
+    dbPath: process.env.DB_PATH || ':memory:',
+    // Sem ADMIN_TOKEN as rotas administrativas ficam bloqueadas.
+    adminToken: process.env.ADMIN_TOKEN || '',
+    // Reservada para a integração real; hoje o gateway é simulado.
+    paymentGatewayKey: process.env.PAYMENT_GATEWAY_KEY || '',
+    // Sem SEED_USER_PASSWORD o usuário seed recebe uma senha aleatória.
+    seedUserPassword: process.env.SEED_USER_PASSWORD || '',
 };
-
-module.exports = config;

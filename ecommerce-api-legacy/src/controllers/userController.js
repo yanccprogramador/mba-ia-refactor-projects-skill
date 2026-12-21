@@ -1,21 +1,20 @@
-const userModel = require('../models/userModel');
+const HttpError = require('../utils/httpError');
 
-async function deleteUser(req, res, next) {
-    try {
-        const id = parseInt(req.params.id);
-        if (isNaN(id)) {
-            return res.status(400).send("ID de usuário inválido");
-        }
+function createUserController({ db, userModel, enrollmentModel, paymentModel }) {
+    return {
+        async deleteUser(rawId) {
+            const id = Number(rawId);
+            if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Bad Request');
 
-        const changes = await userModel.deleteUserCascade(id);
-        if (changes === 0) {
-            return res.status(404).send("Usuário não encontrado");
-        }
+            await db.transaction(async (tx) => {
+                await paymentModel.removeByUserId(id, tx);
+                await enrollmentModel.removeByUserId(id, tx);
+                await userModel.remove(id, tx);
+            });
 
-        return res.status(200).send("Usuário, matrículas e pagamentos deletados com sucesso do banco.");
-    } catch (err) {
-        next(err);
-    }
+            return 'Usuário deletado, junto com suas matrículas e pagamentos.';
+        },
+    };
 }
 
-module.exports = { deleteUser };
+module.exports = createUserController;

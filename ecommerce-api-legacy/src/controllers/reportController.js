@@ -1,40 +1,24 @@
-const paymentModel = require('../models/paymentModel');
+const { PAYMENT_STATUS } = require('../models/paymentModel');
 
-async function getFinancialReport(req, res, next) {
-    try {
-        const rows = await paymentModel.getFinancialReportData();
-        
-        const reportMap = {};
-        
-        for (const row of rows) {
-            const courseTitle = row.course_title;
-            
-            if (!reportMap[courseTitle]) {
-                reportMap[courseTitle] = {
-                    course: courseTitle,
-                    revenue: 0,
-                    students: []
-                };
-            }
-            
-            // Se houver uma matrícula (LEFT JOIN retorna dados do estudante)
-            if (row.student_name) {
-                reportMap[courseTitle].students.push({
-                    student: row.student_name,
-                    paid: row.payment_amount || 0
-                });
-                
-                if (row.payment_status === 'PAID') {
-                    reportMap[courseTitle].revenue += row.payment_amount;
+function createReportController({ enrollmentModel }) {
+    return {
+        async financialReport() {
+            const courses = new Map();
+
+            for (const row of await enrollmentModel.listReportRows()) {
+                if (!courses.has(row.course_id)) {
+                    courses.set(row.course_id, { course: row.title, revenue: 0, students: [] });
                 }
+                if (row.enrollment_id === null) continue;
+
+                const course = courses.get(row.course_id);
+                if (row.status === PAYMENT_STATUS.PAID) course.revenue += row.amount;
+                course.students.push({ student: row.student ?? 'Unknown', paid: row.amount ?? 0 });
             }
-        }
-        
-        const report = Object.values(reportMap);
-        return res.status(200).json(report);
-    } catch (err) {
-        next(err);
-    }
+
+            return [...courses.values()];
+        },
+    };
 }
 
-module.exports = { getFinancialReport };
+module.exports = createReportController;
