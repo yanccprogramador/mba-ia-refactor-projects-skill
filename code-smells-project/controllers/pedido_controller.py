@@ -1,6 +1,6 @@
 import logging
 
-from flask import jsonify
+from flask import g, jsonify
 
 from config import settings
 from controllers import validators
@@ -22,6 +22,9 @@ def criar_pedido():
         raise ApiError("Itens inválidos")
 
     usuario_id = validators.inteiro_positivo(usuario_id, "Usuario ID inválido")
+    atual = getattr(g, "current_user", None)
+    if atual and atual.get("tipo") != "admin" and atual.get("id") != usuario_id:
+        raise ApiError("Acesso negado", 403, sucesso=False)
     itens = [
         (validators.inteiro_positivo(item.get("produto_id"), "produto_id inválido"),
          validators.inteiro_positivo(item.get("quantidade"), "quantidade inválida"))

@@ -68,14 +68,15 @@ Só execute depois da confirmação.
 2. Adapte a transformação ao estado atual:
    - Monolito ou God Class: crie `config/`, `models/`, `controllers/`, `views/` ou `routes/`, `middlewares/` e um entry point claro.
    - Projeto já parcialmente organizado: não recomece do zero. Extraia lógica de rotas para controllers, mantenha models, centralize config e erros.
-3. Preserve o contrato HTTP: mesmos paths, métodos, status e formato de payload dos endpoints originais, salvo remoção de dados sensíveis (senhas, hashes, secrets).
+3. Preserve o contrato HTTP: mesmos paths, métodos e formato de payload dos endpoints originais, salvo remoção de dados sensíveis (senhas, hashes, secrets). Quando a auditoria apontar rotas destrutivas, administrativas, de escrita ou de dados sensíveis sem autenticação, **exija token por padrão**. Login deve emitir token assinado. 401 sem credencial e 403 sem permissão são a correção de segurança, não uma quebra indevida do contrato. Não deixe autenticação desligada por flag (`AUTH_REQUIRED=false` ou equivalente).
 4. Extraia secrets para variáveis de ambiente. Crie `.env.example`. Não deixe credenciais reais hardcoded.
-5. Use queries parametrizadas, hashing seguro de senha e tratamento de erro centralizado.
+5. Use queries parametrizadas, hashing seguro de senha, autenticação/autorização ativas por padrão e tratamento de erro centralizado.
 6. Remova arquivos legados que deixaram de ser usados, sem apagar README, seed, requirements/package.json, testes ou esta skill.
 7. Valide de verdade:
    - instale dependências se necessário
    - suba a aplicação
-   - chame os endpoints originais
+   - chame os endpoints públicos e confirme que rotas protegidas recusam chamada sem token
+   - autentique (login ou token de admin) e chame os endpoints originais protegidos
    - corrija falhas até boot e endpoints funcionarem
 8. Imprima:
 
@@ -88,7 +89,9 @@ PHASE 3: REFACTORING COMPLETE
 
 ## Validation
   ✓ Application boots without errors
-  ✓ All endpoints respond correctly
+  ✓ Public endpoints respond correctly
+  ✓ Protected endpoints reject requests without a token
+  ✓ Authenticated endpoints respond correctly
   ✓ Zero anti-patterns remaining
 ================================
 ```

@@ -22,7 +22,8 @@ python app.py
 ```
 
 - `SEED_ADMIN_PASSWORD` / `SEED_CLIENT_PASSWORD`: senhas dos usuários de exemplo, usadas só na criação do banco. Sem elas, são geradas senhas aleatórias.
-- `ADMIN_TOKEN`: exigido no header `X-Admin-Token` pelas rotas `/admin/*`. Sem ele, essas rotas respondem 403.
+- `POST /login` devolve `token`. Rotas de escrita e de dados sensíveis exigem `Authorization: Bearer <token>`.
+- `ADMIN_TOKEN`: aceito no header `X-Admin-Token` pelas rotas administrativas. Sem ele, essas rotas ainda aceitam Bearer de usuário `admin`.
 - Um `loja.db` criado pela versão anterior tem as senhas convertidas para hash no boot. As foreign keys só existem em bancos novos.
 
 ## Estrutura

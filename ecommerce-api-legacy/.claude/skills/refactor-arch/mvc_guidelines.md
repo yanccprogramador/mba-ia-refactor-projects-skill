@@ -54,7 +54,8 @@ Projetos já parcialmente organizados podem manter a raiz (`app.py`, `models/`, 
 
 ### Middlewares
 - Error handler global com JSON estável.
-- Auth de rotas administrativas quando o endpoint original era destrutivo.
+- Autenticação e autorização **ativas por padrão** nas rotas destrutivas, administrativas, de escrita e de dados sensíveis.
+- Login emite token assinado; o middleware valida o token em cada request protegido.
 - CORS e parsing no composition root.
 
 ### Entry point
@@ -65,7 +66,9 @@ Projetos já parcialmente organizados podem manter a raiz (`app.py`, `models/`, 
 
 - Mantenha paths e métodos originais.
 - Pode omitir senha/hash/secret das respostas.
-- Endpoints administrativos podem passar a exigir token, desde que continuem existindo.
+- Rotas destrutivas, administrativas, de escrita ou de dados sensíveis passam a exigir token por padrão, desde que continuem existindo.
+- Sem token: 401. Token válido sem permissão: 403.
+- Não deixe a autenticação opcional nem desligada por variável de ambiente padrão.
 - Seed e scripts auxiliares devem continuar funcionando.
 
 ## O que não fazer

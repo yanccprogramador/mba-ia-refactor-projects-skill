@@ -14,7 +14,7 @@ CRITICAL: 3 | HIGH: 5 | MEDIUM: 5 | LOW: 5
 File: routes/user_routes.py:52, 119-122, 134-151; routes/task_routes.py:225-238; routes/report_routes.py:211-223; app.py:15
 Description: Nenhuma rota exige autenticação ou autorização. DELETE /users/<id> apaga o usuário e todas as suas tasks. POST /users e PUT /users/<id> aceitam `role: admin` de qualquer cliente. CORS está liberado para todas as origens.
 Impact: Qualquer cliente pode apagar dados, promover-se a admin, trocar a senha de outro usuário e ler dados pessoais.
-Recommendation: Middleware de autenticação e autorização por role nas rotas sensíveis. Exigir token muda o contrato HTTP atual e precisa de decisão explícita.
+Recommendation: Middleware de autenticação e autorização por role nas rotas sensíveis, ativo por padrão. Login já deve devolver token assinado; DELETE, alteração de `role`/`active` e criação com `role: admin` exigem token.
 
 ### [CRITICAL] Sensitive Data Exposure
 File: models/user.py:16-25 (linha 21); usado em routes/user_routes.py:33, 85, 129, 209
