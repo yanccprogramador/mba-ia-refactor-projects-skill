@@ -24,7 +24,6 @@ class Settings:
     DEBUG = _env_bool('APP_DEBUG')
     CORS_ORIGINS = os.getenv('CORS_ORIGINS', '*')
 
-    AUTH_REQUIRED = _env_bool('AUTH_REQUIRED')
     TOKEN_MAX_AGE = int(os.getenv('TOKEN_MAX_AGE', '3600'))
 
     EMAIL_HOST = os.getenv('EMAIL_HOST', '')

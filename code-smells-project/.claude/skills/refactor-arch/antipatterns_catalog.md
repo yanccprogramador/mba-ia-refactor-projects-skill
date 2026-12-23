@@ -17,8 +17,8 @@ Cruze o código com estes sinais. Classifique pela escala do desafio. Sempre cit
 - **Por que é grave:** expõe dados sensíveis e credenciais de produção.
 
 ### Unauthenticated Destructive Endpoints
-- **Sinais:** rotas `/admin/reset-db`, `/admin/query` ou equivalentes que apagam dados ou executam SQL arbitrário sem autenticação.
-- **Por que é grave:** qualquer cliente pode destruir ou extrair a base.
+- **Sinais:** rotas `/admin/reset-db`, `/admin/query`, `DELETE` de usuário/recurso, ou equivalentes que apagam dados ou executam SQL arbitrário sem autenticação. Também: cadastro que aceita `role: admin` sem autorização.
+- **Por que é grave:** qualquer cliente pode destruir dados, extrair a base ou promover-se a admin.
 
 ### Sensitive Data Exposure
 - **Sinais:** senha ou hash em `to_dict`/JSON; `SECRET_KEY` devolvida em `/health`; log de cartão completo ou chave de gateway.
@@ -43,6 +43,10 @@ Cruze o código com estes sinais. Classifique pela escala do desafio. Sempre cit
 
 ### Broken Authentication Tokens
 - **Sinais:** token previsível (`fake-jwt-token-` + id), login sem verificação de hash, ausência de expiração quando o endpoint finge emitir JWT.
+
+### Missing Authentication and Authorization
+- **Sinais:** login que não emite token nem sessão; rotas de escrita (`PUT`/`POST`/`DELETE` de produto, pedido, usuário) ou leitura sensível (`GET /pedidos`, listagem de usuários) sem verificar identidade ou role.
+- **Por que importa:** qualquer cliente age como qualquer usuário. A Fase 3 deve emitir token no login e exigir autenticação por padrão nessas rotas.
 
 ## MEDIUM
 

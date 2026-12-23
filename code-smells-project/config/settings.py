@@ -17,8 +17,9 @@ class Settings:
         self.APP_ENV = os.getenv("APP_ENV", "producao")
         self.DATABASE_PATH = os.getenv("DATABASE_PATH", "loja.db")
         self.CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*").split(",")
-        # Sem ADMIN_TOKEN, as rotas /admin ficam desabilitadas.
+        # Sem ADMIN_TOKEN, as rotas /admin ainda aceitam Bearer de usuário admin.
         self.ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
+        self.TOKEN_MAX_AGE = int(os.getenv("TOKEN_MAX_AGE", "3600"))
         # Senhas dos usuários de exemplo; se ausentes, são aleatórias.
         self.SEED_ADMIN_PASSWORD = os.getenv("SEED_ADMIN_PASSWORD") or secrets.token_urlsafe(24)
         self.SEED_CLIENT_PASSWORD = os.getenv("SEED_CLIENT_PASSWORD") or secrets.token_urlsafe(24)

@@ -50,7 +50,7 @@ Recommendation: werkzeug.security.generate_password_hash e check_password_hash, 
 File: app.py:9, 11-30; controllers.py:167-186, 195
 Description: O login não emite token nem sessão e nenhuma rota verifica identidade. Listar usuários e pedidos, alterar produtos, mudar status e ver faturamento são públicos; o pedido aceita o usuario_id enviado pelo cliente. CORS está liberado para qualquer origem.
 Impact: Qualquer cliente age como qualquer usuário.
-Recommendation: Middleware de autenticação e autorização e CORS restrito por configuração. Exigir token muda o contrato HTTP atual, então deve ser decidido à parte da refatoração.
+Recommendation: Login deve emitir token assinado. Middleware de autenticação e autorização ativo por padrão nas rotas de escrita e de dados sensíveis (`PUT /produtos/<id>`, `GET /pedidos`, listagem de usuários). CORS restrito por configuração.
 
 ### [HIGH] Debug Mode Exposed
 File: app.py:8, 88

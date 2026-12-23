@@ -2,7 +2,7 @@
 from controllers import (pedido_controller as pedidos, produto_controller as produtos,
                          relatorio_controller as relatorios, sistema_controller as sistema,
                          usuario_controller as usuarios)
-from middlewares.auth import require_admin
+from middlewares.auth import require_admin, require_auth
 
 ROTAS = (
     ("GET", "/", sistema.index),
@@ -11,21 +11,22 @@ ROTAS = (
     ("GET", "/produtos", produtos.listar_produtos),
     ("GET", "/produtos/busca", produtos.buscar_produtos),
     ("GET", "/produtos/<int:id>", produtos.buscar_produto),
-    ("POST", "/produtos", produtos.criar_produto),
-    ("PUT", "/produtos/<int:id>", produtos.atualizar_produto),
-    ("DELETE", "/produtos/<int:id>", produtos.deletar_produto),
+    ("POST", "/produtos", require_admin(produtos.criar_produto)),
+    ("PUT", "/produtos/<int:id>", require_admin(produtos.atualizar_produto)),
+    ("DELETE", "/produtos/<int:id>", require_admin(produtos.deletar_produto)),
 
-    ("GET", "/usuarios", usuarios.listar_usuarios),
-    ("GET", "/usuarios/<int:id>", usuarios.buscar_usuario),
+    ("GET", "/usuarios", require_admin(usuarios.listar_usuarios)),
+    ("GET", "/usuarios/<int:id>", require_auth(admin=True, allow_self=True)(usuarios.buscar_usuario)),
     ("POST", "/usuarios", usuarios.criar_usuario),
     ("POST", "/login", usuarios.login),
 
-    ("POST", "/pedidos", pedidos.criar_pedido),
-    ("GET", "/pedidos", pedidos.listar_todos_pedidos),
-    ("GET", "/pedidos/usuario/<int:usuario_id>", pedidos.listar_pedidos_usuario),
-    ("PUT", "/pedidos/<int:pedido_id>/status", pedidos.atualizar_status_pedido),
+    ("POST", "/pedidos", require_auth()(pedidos.criar_pedido)),
+    ("GET", "/pedidos", require_admin(pedidos.listar_todos_pedidos)),
+    ("GET", "/pedidos/usuario/<int:usuario_id>",
+     require_auth(admin=True, allow_self=True, self_param="usuario_id")(pedidos.listar_pedidos_usuario)),
+    ("PUT", "/pedidos/<int:pedido_id>/status", require_admin(pedidos.atualizar_status_pedido)),
 
-    ("GET", "/relatorios/vendas", relatorios.relatorio_vendas),
+    ("GET", "/relatorios/vendas", require_admin(relatorios.relatorio_vendas)),
 
     ("POST", "/admin/reset-db", require_admin(sistema.reset_database)),
     ("POST", "/admin/query", require_admin(sistema.executar_query)),

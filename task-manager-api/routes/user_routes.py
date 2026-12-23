@@ -7,11 +7,13 @@ user_bp = Blueprint('users', __name__)
 
 
 @user_bp.get('/users')
+@require_auth(admin=True)
 def get_users():
     return user_controller.list_users()
 
 
 @user_bp.get('/users/<int:user_id>')
+@require_auth(admin=True, allow_self=True)
 def get_user(user_id):
     return user_controller.get_user(user_id)
 
@@ -34,6 +36,7 @@ def delete_user(user_id):
 
 
 @user_bp.get('/users/<int:user_id>/tasks')
+@require_auth(admin=True, allow_self=True)
 def get_user_tasks(user_id):
     return user_controller.get_user_tasks(user_id)
 

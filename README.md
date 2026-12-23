@@ -76,13 +76,13 @@ O `SKILL.md` só orquestra as 3 fases. O conhecimento fica nos anexos, lidos sob
 O catálogo tem mais de 8 itens, distribuídos em CRITICAL/HIGH/MEDIUM/LOW:
 
 - CRITICAL: God Class, SQL Injection, Hardcoded Credentials, endpoints destrutivos sem auth, exposição de dado sensível
-- HIGH: hash fraco, fat controllers/routes, estado global mutável, acoplamento sem DI, token previsível
+- HIGH: hash fraco, fat controllers/routes, estado global mutável, acoplamento sem DI, token previsível, falta de autenticação e autorização
 - MEDIUM: N+1, erro não centralizado, validação ausente, APIs deprecated, integridade referencial
 - LOW: magic numbers, nomes pobres, duplicação, leftovers de debug
 
 APIs deprecated entram com tabela de equivalente moderno (`utcnow` → `now(timezone.utc)`, `Query.get` → `Session.get`, `new Buffer` → `Buffer.from`).
 
-O playbook tem 12 transformações com antes/depois, cobrindo Python e Node.
+O playbook tem 13 transformações com antes/depois, cobrindo Python e Node. A 13ª exige autenticação e autorização ativas por padrão: login emite token e rotas destrutivas ou sensíveis recusam chamada anônima.
 
 ### Como a skill ficou agnóstica
 
@@ -93,7 +93,7 @@ A Fase 1 descobre a stack por manifesto e imports, não pelo nome da pasta. O ca
 - **Dois Flask com organização diferente.** O projeto 1 precisava nascer em camadas; o projeto 3 já tinha `models/` e `routes/`. A skill passou a ramificar a Fase 3 pelo diagnóstico da Fase 1.
 - **N+1 em SQL puro vs ORM.** O playbook documenta `JOIN` e `joinedload`.
 - **Pausa da Fase 2 em modo não interativo.** A execução foi feita em dois passos: Fases 1–2, leitura do relatório, depois `y` para a Fase 3.
-- **Contrato HTTP vs segurança.** A skill preserva paths e payloads, mas remove senha/hash/secret das respostas. Rotas admin passaram a aceitar token quando o finding era endpoint destrutivo aberto.
+- **Contrato HTTP vs segurança.** A skill preserva paths e payloads, mas remove senha/hash/secret das respostas. Quando a auditoria aponta rota destrutiva, de escrita ou de dado sensível sem auth, a Fase 3 exige token por padrão (401/403). Isso vale para `DELETE /users/<id>` e `role: admin` no Task Manager, e para `PUT /produtos/<id>` e `GET /pedidos` no e-commerce.
 
 ## Resultados
 
@@ -230,12 +230,12 @@ Depois: as mesmas pastas, mais `controllers/`, `config/settings.py` e `middlewar
 200 GET /produtos
 200 GET /produtos/1
 200 GET /produtos/busca?q=Mouse
-200 GET /usuarios
-200 GET /usuarios/1
-200 GET /pedidos
-200 GET /relatorios/vendas
-200 POST /login
-201 POST /pedidos
+200 POST /login          (devolve token)
+401 PUT /produtos/1      (sem token)
+401 GET /pedidos         (sem token)
+200 GET /usuarios        (Bearer admin)
+200 GET /pedidos         (Bearer admin)
+201 POST /pedidos        (Bearer cliente)
 ```
 
 **Projeto 2** — `PORT=3001 ADMIN_TOKEN=dev-admin node src/app.js` (a porta 3000 já estava ocupada neste ambiente):
@@ -245,19 +245,22 @@ Depois: as mesmas pastas, mais `controllers/`, `config/settings.py` e `middlewar
 400 POST /api/checkout          Pagamento recusado
 401 GET  /api/admin/financial-report   (sem token)
 200 GET  /api/admin/financial-report   (com X-Admin-Token)
-200 DELETE /api/users/1
+401 DELETE /api/users/1                 (sem token)
+200 DELETE /api/users/1                 (com X-Admin-Token)
 ```
 
 **Projeto 3** — `python3 seed.py && python3 app.py`:
 
 ```
-200 GET /  /health  /users  /users/1  /users/1/tasks
-200 GET /tasks  /tasks/1  /tasks/search  /tasks/stats
-200 GET /reports/summary  /reports/user/1  /categories
-200 POST /login
-201 POST /users  /tasks  /categories
-200 PUT/DELETE de tasks, users e categories
-22/22 endpoints originais OK; password ausente nas respostas
+200 GET /  /health
+200 POST /login          (devolve token)
+401 DELETE /users/1      (sem token)
+401 GET /users           (sem token)
+403 POST /users          (role=admin sem token de admin)
+201 POST /users          (role=user, público)
+200 GET /users  /tasks  /categories  /reports/summary   (Bearer)
+200 PUT/DELETE de tasks, users e categories             (Bearer admin)
+password ausente nas respostas
 ```
 
 ### Comportamento em stacks diferentes
@@ -302,6 +305,7 @@ cd code-smells-project
 python3 app.py
 curl http://localhost:5000/produtos
 curl http://localhost:5000/health
+curl -X PUT http://localhost:5000/produtos/1   # 401 sem token
 
 # Projeto 2
 cd ../ecommerce-api-legacy
@@ -316,8 +320,10 @@ curl http://localhost:3000/api/admin/financial-report -H 'X-Admin-Token: dev-adm
 cd ../task-manager-api
 python3 seed.py
 python3 app.py
-curl http://localhost:5000/tasks
-curl http://localhost:5000/users
+curl http://localhost:5000/health
+curl -X DELETE http://localhost:5000/users/1   # 401 sem token
+curl -X POST http://localhost:5000/login -H 'Content-Type: application/json' \
+  -d '{"email":"joao@email.com","password":"1234"}'
 ```
 
-Copie `.env.example` para `.env` quando quiser fixar `SECRET_KEY`, `ADMIN_TOKEN` e senhas de seed. Sem `ADMIN_TOKEN`, as rotas administrativas dos projetos 1 e 2 recusam o acesso.
+Copie `.env.example` para `.env` quando quiser fixar `SECRET_KEY`, `ADMIN_TOKEN` e senhas de seed. Sem token, as rotas destrutivas e de dados sensíveis respondem 401. Sem `ADMIN_TOKEN`, as rotas `/admin` do projeto 2 recusam o acesso; no projeto 1 elas ainda aceitam Bearer de usuário admin.

@@ -5,6 +5,7 @@ from flask import jsonify
 from controllers import validators
 from middlewares.error_handler import ApiError
 from models import usuario_model
+from services.token_service import issue_token
 
 logger = logging.getLogger(__name__)
 
@@ -49,4 +50,9 @@ def login():
         logger.info("Login recusado")
         raise ApiError("Email ou senha inválidos", 401, sucesso=False)
     logger.info("Login bem-sucedido: id=%s", usuario["id"])
-    return jsonify({"dados": usuario, "sucesso": True, "mensagem": "Login OK"}), 200
+    return jsonify({
+        "dados": usuario,
+        "token": issue_token(usuario["id"]),
+        "sucesso": True,
+        "mensagem": "Login OK",
+    }), 200

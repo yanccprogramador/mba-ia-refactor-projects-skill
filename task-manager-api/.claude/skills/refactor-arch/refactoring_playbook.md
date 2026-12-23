@@ -275,10 +275,85 @@ Antes: `dados = request.get_json()` e acesso direto a `dados["email"]`.
 
 Depois: se `dados` for `None`, retornar 400; validar campos obrigatórios no controller antes de chamar o model.
 
+## 13. Rotas abertas → autenticação e autorização ativas por padrão
+
+Aplique sempre que a auditoria apontar endpoint destrutivo, administrativo, de escrita ou de dado sensível sem auth. Paths e payloads de sucesso permanecem; a diferença é exigir token. **Não** deixe a proteção atrás de flag desligada (`AUTH_REQUIRED=false`).
+
+Antes (Python):
+
+```python
+@app.route('/login', methods=['POST'])
+def login():
+    user = autenticar(request.json['email'], request.json['senha'])
+    return jsonify(user)  # sem token
+
+@app.route('/produtos/<int:id>', methods=['PUT'])
+def atualizar_produto(id):
+    ...  # qualquer cliente altera o catálogo
+
+@app.route('/users/<int:user_id>', methods=['DELETE'])
+def delete_user(user_id):
+    ...  # qualquer cliente apaga usuário
+
+@app.route('/users', methods=['POST'])
+def create_user():
+    role = request.json.get('role', 'user')  # aceita role=admin
+```
+
+Depois (Python):
+
+```python
+@app.route('/login', methods=['POST'])
+def login():
+    user = autenticar(...)
+    return jsonify({**user, 'token': issue_token(user['id'])})
+
+@app.route('/produtos/<int:id>', methods=['PUT'])
+@require_auth(admin=True)
+def atualizar_produto(id):
+    ...
+
+@app.route('/users/<int:user_id>', methods=['DELETE'])
+@require_auth(admin=True)
+def delete_user(user_id):
+    ...
+
+@app.route('/users', methods=['POST'])
+def create_user():
+    if request.json.get('role', 'user') != 'user' and not current_user_is_admin():
+        return jsonify({'erro': 'Acesso negado'}), 403
+```
+
+Antes (Node):
+
+```javascript
+app.delete('/api/users/:id', (req, res) => {
+  db.run('DELETE FROM users WHERE id = ?', [req.params.id], () => res.send('ok'));
+});
+```
+
+Depois (Node):
+
+```javascript
+app.delete('/api/users/:id', adminAuth, async (req, res) => {
+  await userController.deleteUser(req.params.id);
+  res.send('ok');
+});
+```
+
+Regras do padrão:
+
+- Login público emite token assinado com expiração.
+- Rotas públicas típicas: health, login, cadastro sem privilégio, catálogo somente leitura.
+- Sem token ou token inválido: 401. Token válido sem role suficiente: 403.
+- Cadastro público não aceita `role`/`tipo` privilegiado.
+- Validação: chamada sem token deve falhar; com token válido, o endpoint original responde.
+
 ## Validação pós-refatoração
 
 1. Instalar dependências.
 2. Subir a aplicação na porta original.
-3. Chamar os endpoints listados no README/`api.http`/rotas do código original.
-4. Confirmar status e JSON compatíveis.
-5. Encerrar o processo de teste.
+3. Chamar os endpoints públicos listados no README/`api.http`/rotas do código original.
+4. Confirmar que rotas protegidas respondem 401 sem token.
+5. Autenticar e chamar os endpoints protegidos; confirmar status e JSON compatíveis.
+6. Encerrar o processo de teste.

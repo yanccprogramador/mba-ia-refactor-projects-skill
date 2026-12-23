@@ -18,7 +18,7 @@ Copie `.env.example` para `.env`. Variáveis principais:
 
 - `SECRET_KEY`: assina os tokens de login. Sem ela, uma chave efêmera é gerada a cada boot.
 - `APP_HOST`, `APP_PORT` (padrão `0.0.0.0:5000`) e `APP_DEBUG` (desligado por padrão).
-- `AUTH_REQUIRED`: **desligado por padrão**, para manter o contrato original. Com `true`, exige `Authorization: Bearer <token>` para `DELETE` (tasks, users, categories), `PUT /users/<id>` e para atribuir `role`/`active`.
+- Autenticação ativa por padrão: `POST /login` devolve `token`; as rotas de usuários, tasks, categorias e relatórios exigem `Authorization: Bearer <token>`. `DELETE /users/<id>` e alteração de `role`/`active` exigem admin.
 
 As senhas usam hash com salt. Bancos criados pela versão anterior (MD5) precisam ser populados de novo com `python seed.py`, que **apaga os dados existentes**.
 
